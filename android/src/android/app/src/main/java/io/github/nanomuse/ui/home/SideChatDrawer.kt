@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.GridView // nanoMuse: spaces entry icon
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Smartphone
@@ -117,6 +118,7 @@ fun SideChatDrawer(
     val hubDevices by io.github.nanomuse.hub.Hub.devices.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
+    var showSpaces by remember { mutableStateOf(false) } // nanoMuse: spaces sheet
     val accountId = NanoMuseCloud.account(context)?.accountId?.takeIf { it.isNotBlank() }
     var deviceChats by remember(accountId) { mutableStateOf(emptyList<JSONObject>()) }
     LaunchedEffect(accountId, currentDeviceChatId) {
@@ -224,6 +226,30 @@ fun SideChatDrawer(
                     color = nmMuted,
                 )
             }
+        }
+
+        // nanoMuse: Spaces — hosted mini-apps on the preset relay, one tap from the drawer
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { showSpaces = true }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+        ) {
+            Icon(Icons.Outlined.GridView, contentDescription = null, modifier = Modifier.size(22.dp), tint = nmInk)
+            Spacer(Modifier.size(14.dp))
+            Text(
+                text = "空间",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = nmInk,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (showSpaces) {
+            io.github.nanomuse.spaces.SpacesSheet(onDismiss = { showSpaces = false })
         }
 
         // nanoMuse: Coding — the coding agents on the account's computers, shown once one is online

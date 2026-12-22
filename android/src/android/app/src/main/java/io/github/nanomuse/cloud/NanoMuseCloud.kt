@@ -46,7 +46,7 @@ import org.json.JSONObject
  * content is forwarded to the model, not stored. See `docs/cloud.md`.
  */
 object NanoMuseCloud {
-    const val DEFAULT_BASE = "https://cloud.nanomuse.cn"
+    const val DEFAULT_BASE = "https://nano.yim2025.cc.cd" // nanoMuse: musejiang preset relay
     const val LABEL = "nanoMuse Cloud"
 
     private const val PREFS = "nanomuse"
@@ -114,7 +114,7 @@ object NanoMuseCloud {
     private const val KEY_GUI_IDS = "cloud.gui_ids"
     private const val KEY_MODELS_AT = "cloud.models_at"
     /** The hosted fallback for a relay that does not mark its lanes itself. */
-    const val DEFAULT_CHAT_MODEL = "deepseek-v4.1-flash-1017"
+    const val DEFAULT_CHAT_MODEL = "auto" // nanoMuse: musejiang preset pool auto
     const val DEFAULT_GUI_MODEL = "qwen3.5-397b-a17b"
     private const val MODELS_FRESH_MS = 60 * 60 * 1000L
 
@@ -1041,7 +1041,9 @@ object NanoMuseCloud {
     private fun recommendedChat(chats: List<JSONObject>): JSONObject? {
         fun recommended(m: JSONObject) = m.optJSONObject("nanomuse")?.optBoolean("recommended") == true
         fun forChat(m: JSONObject) = lanes(m)?.contains("chat") != false
-        return chats.firstOrNull { recommendedLanes(it)?.contains("chat") == true }
+        // nanoMuse: musejiang preset wins when the relay offers it
+        return chats.firstOrNull { it.optString("id") == DEFAULT_CHAT_MODEL }
+            ?: chats.firstOrNull { recommendedLanes(it)?.contains("chat") == true }
             ?: chats.firstOrNull { recommended(it) && forChat(it) && lanes(it)?.contains("gui") != true }
             ?: chats.firstOrNull { recommended(it) && forChat(it) }
             ?: chats.firstOrNull { it.optString("id") == DEFAULT_CHAT_MODEL }
