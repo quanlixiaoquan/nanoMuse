@@ -88,12 +88,11 @@ val LLMModel.hasAudioOutput: Boolean
  * and bare "image" (models.dev) both match.
  */
 val LLMModel.hasImageInput: Boolean
-    get() = normalizedInputs?.contains("image")
-        // nanoMuse: nobody declared the modalities (a hand-typed id, a provider
-        // that lists ids only, a model newer than the catalog). Unknown used to
-        // read as "cannot see" and the model was told so in its own prompt;
-        // now the name decides (io.github.nanomuse.chat.VisionFamilies).
-        ?: io.github.nanomuse.chat.VisionFamilies.looksLikeItSees(id, displayName)
+    // nanoMuse: declared image OR name says it sees. Relay menus may retain
+    // stale text-only metadata after a model gains vision (pool auto), which
+    // silently downgraded attached pictures to file placeholders.
+    get() = normalizedInputs?.contains("image") == true ||
+        io.github.nanomuse.chat.VisionFamilies.looksLikeItSees(id, displayName)
 
 /** The provider or the catalog said so; no guessing from the name. */
 val LLMModel.declaresImageInput: Boolean
