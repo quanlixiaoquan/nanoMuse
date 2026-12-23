@@ -8,6 +8,7 @@ import com.openminis.app.agent.SoulFile
 import com.openminis.app.agent.SoulMDParser
 import com.openminis.app.agent.SoulMetadata
 import com.openminis.app.agent.SoulStore
+import com.openminis.app.MinisApp
 import com.openminis.app.logging.AppLogger
 import io.github.nanomuse.cloud.NanoMuseCloud
 import io.github.nanomuse.hub.Hub
@@ -138,6 +139,11 @@ object DocsSync {
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
             val name = item.optString("name", "")
+            // nanoMuse: musejiang skills bundle is pull-only, never pushed back.
+            if (name == "skills" && item.has("content")) {
+                applySkillsBundle(context, item)
+                continue
+            }
             if (name !in SYNCED_NAMES || !item.has("content")) continue
             val remoteText = item.optString("content", "")
             val remoteRev = item.optInt("rev", 0)
@@ -167,6 +173,48 @@ object DocsSync {
             p.edit().putString("hash_$name", sha256Hex(written)).apply()
         }
         return true
+    }
+
+    // nanoMuse: apply the musejiang-skills/1 bundle from the relay docs channel.
+    // Feiniu is the source of truth; the phone only pulls. Files land in
+    // filesDir/minis-global/skills/<id>/ and SkillRepository rescans.
+    private fun applySkillsBundle(context: Context, item: JSONObject) {
+        val p = prefs(context)
+        val content = item.optString("content", "")
+        val sha = item.optString("sha256", "").ifBlank { sha256Hex(content) }
+        if (p.getString("hash_skills", "") == sha) return
+        val bundle = runCatching { JSONObject(content) }.getOrNull() ?: return
+        if (bundle.optString("format", "") != "musejiang-skills/1") return
+        val skills = bundle.optJSONArray("skills") ?: return
+        val root = File(context.filesDir, "minis-global/skills")
+        val rootCanon = root.canonicalFile
+        var written = 0
+        for (i in 0 until skills.length()) {
+            val skill = skills.optJSONObject(i) ?: continue
+            val id = skill.optString("id", "")
+            if (!id.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*")) || id.contains("..")) continue
+            val files = skill.optJSONObject("files") ?: continue
+            val dir = File(root, id).canonicalFile
+            if (!dir.path.startsWith(rootCanon.path + File.separator)) continue
+            val keys = files.keys()
+            while (keys.hasNext()) {
+                val rel = keys.next()
+                if (rel.startsWith("/") || rel.split("/").any { it == ".." || it.startsWith(".") }) continue
+                val target = File(dir, rel).canonicalFile
+                if (!target.path.startsWith(dir.path + File.separator)) continue
+                target.parentFile?.mkdirs()
+                target.writeText(files.optString(rel, ""))
+                written++
+            }
+        }
+        p.edit().putString("hash_skills", sha)
+            .putInt("rev_skills", item.optInt("rev", 0)).apply()
+        if (written > 0) {
+            runCatching {
+                (context.applicationContext as? MinisApp)?.skillRepository?.reloadFromDisk()
+            }.onFailure { AppLogger.warning(TAG, "skills rescan failed: ${it.message}") }
+            AppLogger.info(TAG, "skills bundle applied: $written file(s)")
+        }
     }
 
     private fun pushDocBlocking(context: Context, name: String) {
