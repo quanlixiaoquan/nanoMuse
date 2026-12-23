@@ -172,8 +172,8 @@ object UpdateChecker {
                 )
 
                 val candidates = mutableListOf<ReleaseInfo>()
-                for (i in 0 until arr.length()) {
-                    val r = arr.optJSONObject(i) ?: continue
+                for (i in 0 until arr!!.length()) { // nanoMuse
+                    val r = arr!!.optJSONObject(i) ?: continue
                     if (r.optBoolean("draft", false)) continue
                     val tag = r.optString("tag_name")
                     if (tag.isEmpty()) continue
