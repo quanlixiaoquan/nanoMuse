@@ -116,7 +116,7 @@ object NanoMuseCloud {
     /** The hosted fallback for a relay that does not mark its lanes itself. */
     const val DEFAULT_CHAT_MODEL = "auto" // nanoMuse: musejiang preset pool auto
     const val DEFAULT_GUI_MODEL = "qwen3.5-397b-a17b"
-    private const val MODELS_FRESH_MS = 60 * 60 * 1000L
+    private const val MODELS_FRESH_MS = 5 * 60 * 1000L // nanoMuse: musejiang menu refresh 5min
 
     /** Where the privacy policy is when the relay did not name one. */
     const val PRIVACY_URL = "https://nanomuse.cn/privacy/"
