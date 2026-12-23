@@ -59,6 +59,8 @@ object VisionFamilies {
 
     fun looksLikeItSees(id: String, displayName: String = ""): Boolean {
         val hay = "$id $displayName".lowercase()
+        // nanoMuse: musejiang relay pool auto model sees images (verified).
+        if (id.lowercase() == "auto") return true
         // "-vl" / "vision" / "omni" in the name settle it before the text-only list
         // (qwen2.5-vl, deepseek-vl, minimax-vl).
         if (listOf("-vl", "vl-", "vision", "omni", "llava", "pixtral", "internvl").any { hay.contains(it) }) return true
