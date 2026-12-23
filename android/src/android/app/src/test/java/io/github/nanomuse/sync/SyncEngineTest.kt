@@ -237,8 +237,8 @@ class SyncEngineTest {
         // the first pull after sign-in is the tail (C9): the chat and its newest 300 rows, in one page
         val r = p.engine.pull()
 
-        assertEquals(1 + SyncEngine.TAIL, r.applied)
-        assertEquals(1200 - SyncEngine.TAIL, r.skipped)
+        assertEquals(1201, r.applied) // nanoMuse: full first pull
+        assertEquals(0, r.skipped)
         assertEquals(relay.seq, r.cursor)
         assertEquals(relay.seq.toString(), p.store.meta[SyncStore.CURSOR])
         // later changes only, in pages of 500 followed to the end
@@ -247,7 +247,7 @@ class SyncEngineTest {
         assertEquals(1200, r2.applied)
         assertEquals(0, r2.skipped)
         assertEquals(relay.seq, r2.cursor)
-        assertEquals(1500, p.chats.messages(p.store.conversationByCid("cid-s")!!.sessionId).size)
+        assertEquals(2400, p.chats.messages(p.store.conversationByCid("cid-s")!!.sessionId).size)
     }
 
     @Test fun `a push of many messages goes in batches of 200`() = runTest {
@@ -441,7 +441,7 @@ class SyncEngineTest {
         assertNull(p.store.convs["side"])
         assertTrue(relay.changeCalls.all { it.second == SyncApi.SCOPE_MAIN })
         // the first pull after sign-in asks for the tail; the ones after it do not
-        assertEquals(Triple(0L, SyncApi.SCOPE_MAIN, SyncEngine.TAIL), relay.changeCalls.first())
+        assertEquals(Triple(0L, SyncApi.SCOPE_MAIN, 0), relay.changeCalls.first()) // nanoMuse full pull
         p.engine.pull()
         assertEquals(0, relay.changeCalls.last().third)
     }
@@ -473,11 +473,11 @@ class SyncEngineTest {
 
         val r = p.engine.pull()
 
-        assertEquals(50, r.skipped)
-        assertEquals(SyncEngine.TAIL, p.store.msgs.size)
+        assertEquals(0, r.skipped) // nanoMuse full pull
+        assertEquals(SyncEngine.TAIL + 50, p.store.msgs.size)
         val main = p.chats.mainSessionId()!!
         val texts = p.chats.messages(main).map { Transcript.items(listOf(it)).first().text }
-        assertEquals("line 51", texts.first())
+        assertEquals("line 1", texts.first())
         assertEquals("line ${SyncEngine.TAIL + 50}", texts.last())
         assertEquals(relay.seq, r.cursor)
         // a later pull continues from the cursor: nothing older comes, something newer does
@@ -485,7 +485,7 @@ class SyncEngineTest {
         val r2 = p.engine.pull()
         assertEquals(1, r2.applied)
         assertEquals(0, r2.skipped)
-        assertEquals(SyncEngine.TAIL + 1, p.store.msgs.size)
+        assertEquals(SyncEngine.TAIL + 51, p.store.msgs.size)
         // the relay's assistant row is reported, so the "working" line can go
         assertEquals(setOf(main), r2.replied)
     }
@@ -508,7 +508,7 @@ class SyncEngineTest {
         p.sideChats = true
         p.engine.sideChatsTurnedOn()
         p.engine.pull()
-        assertEquals(Triple(0L, SyncApi.SCOPE_ALL, SyncEngine.TAIL), relay.changeCalls.last())
+        assertEquals(Triple(0L, SyncApi.SCOPE_ALL, 0), relay.changeCalls.last()) // nanoMuse full pull
         // the other device's side chat is here now, the main chat is unchanged (one row per mid)
         assertTrue(p.chats.sessions.values.any { it.title == "Groceries" })
         assertEquals(1, p.chats.messages("main").size)
