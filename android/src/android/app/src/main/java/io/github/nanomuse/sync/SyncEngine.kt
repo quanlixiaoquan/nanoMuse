@@ -303,7 +303,7 @@ class SyncEngine(
         val replied = mutableSetOf<String>()
         val scope = if (sideChats()) SyncApi.SCOPE_ALL else SyncApi.SCOPE_MAIN
         while (true) {
-            val page = api.changes(cursor, PAGE, scope, if (first && cursor == 0L) TAIL else 0)
+            val page = api.changes(cursor, PAGE, scope, 0) // nanoMuse: first pull full history, paginated, no tail skip
             skipped += page.skipped
             val blobs = if (mediaEnabled()) prefetchBlobs(page.messages) else emptyMap()
             applied += chats.transaction {

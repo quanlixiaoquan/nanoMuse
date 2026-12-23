@@ -89,7 +89,7 @@ object ConversationSync {
     /** Multi-device media/screenshot sync switch, default ON. */
     val mediaEnabled: StateFlow<Boolean> = _mediaEnabled.asStateFlow()
 
-    private val _sideChats = MutableStateFlow(false)
+    private val _sideChats = MutableStateFlow(true) // nanoMuse: musejiang default on, reinstall restores side chats
     /** "Also sync side chats" (C9): this phone's setting, off until the person turns it on. */
     val sideChats: StateFlow<Boolean> = _sideChats.asStateFlow()
 
@@ -128,7 +128,7 @@ object ConversationSync {
         app = ctx
         _enabled.value = prefs(ctx).getBoolean(KEY_ENABLED, true)
         _mediaEnabled.value = prefs(ctx).getBoolean(KEY_MEDIA_ENABLED, true)
-        _sideChats.value = prefs(ctx).getBoolean(KEY_SIDE_CHATS, false)
+        _sideChats.value = prefs(ctx).getBoolean(KEY_SIDE_CHATS, true) // nanoMuse: default on
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
@@ -327,6 +327,11 @@ object ConversationSync {
         if (!active(ctx)) return
         scope.launch {
             run(ctx) {
+                // nanoMuse: one-time full resync on upgrade (see signedIn)
+                if (!prefs(ctx).getBoolean("full_resync_v4", false)) {
+                    it.sideChatsTurnedOn()
+                    prefs(ctx).edit().putBoolean("full_resync_v4", true).apply()
+                }
                 applyPull(it.pull())
                 it.push()
                 runCatching { seedPresence(it, it.state().working) }
@@ -400,6 +405,11 @@ object ConversationSync {
                     setLocalMediaEnabled(ctx, state.mediaEnabled)
                 }
                 if (_enabled.value) {
+                    // nanoMuse: one-time full resync so side chats missed under scope=main come back
+                    if (!prefs(ctx).getBoolean("full_resync_v4", false)) {
+                        it.sideChatsTurnedOn()
+                        prefs(ctx).edit().putBoolean("full_resync_v4", true).apply()
+                    }
                     applyPull(it.pull())
                     if (state != null) seedPresence(it, state.working)
                     it.push()
@@ -422,7 +432,7 @@ object ConversationSync {
         prefs(ctx).edit().remove(KEY_ENABLED).remove(KEY_MEDIA_ENABLED).remove(KEY_SIDE_CHATS).apply()
         _enabled.value = true
         _mediaEnabled.value = true
-        _sideChats.value = false
+        _sideChats.value = true // nanoMuse: keep on after sign-out
         _captions.value = emptyMap()
         _remoteRows.value = emptyMap()
         _working.value = emptyMap()

@@ -103,6 +103,29 @@ object UpdateChecker {
      * coroutine scope.
      */
     suspend fun check(): CheckResult = withContext(Dispatchers.IO) {
+        // nanoMuse: musejiang updates come from the Tokyo relay, not GitHub releases.
+        try {
+            val req = Request.Builder().url("https://nano.yim2025.cc.cd/spaces/app/version.json").build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext CheckResult.NetworkUnreachable
+                val o = JSONObject(resp.body?.string() ?: return@withContext CheckResult.Error("empty"))
+                val code = o.optInt("versionCode", 0)
+                if (code > BuildConfig.VERSION_CODE) {
+                    return@withContext CheckResult.UpdateAvailable(
+                        tagName = o.optString("versionName"),
+                        versionName = o.optString("versionName"),
+                        releaseName = "muse酱 " + o.optString("versionName"),
+                        changelog = o.optString("changelog"),
+                        apkUrl = o.optString("apkUrl"),
+                        apkSizeBytes = o.optLong("apkSize", 0),
+                    )
+                }
+                return@withContext CheckResult.UpToDate
+            }
+        } catch (e: Exception) {
+            return@withContext CheckResult.NetworkUnreachable
+        }
+        @Suppress("UNREACHABLE_CODE")
         val url = "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=30"
         AppLogger.info(TAG, "GET $url (local=${BuildConfig.VERSION_NAME})")
         try {
@@ -258,7 +281,7 @@ object UpdateChecker {
     }
 
     /** Public so UI can deep-link users to manual download when GitHub is blocked. */
-    const val RELEASES_URL: String = "https://github.com/nano-muse/nanoMuse/releases"
+    const val RELEASES_URL: String = "https://nano.yim2025.cc.cd/spaces/app/" // nanoMuse
 
     /** Returns (downloadUrl, sizeBytes) for the first .apk asset, or (null, 0). */
     private fun findApkAsset(assets: JSONArray?): Pair<String?, Long> {

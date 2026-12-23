@@ -159,6 +159,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // nanoMuse: online update check against Tokyo relay on launch
+        lifecycleScope.launch {
+            val r = runCatching { com.openminis.app.data.UpdateChecker.check() }.getOrNull()
+            if (r is com.openminis.app.data.UpdateChecker.CheckResult.UpdateAvailable && !isFinishing) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("muse酱有新版 " + r.versionName)
+                    .setMessage(r.changelog.ifEmpty { "点更新下载安装，数据不丢。" })
+                    .setPositiveButton("更新") { _, _ ->
+                        lifecycleScope.launch {
+                            val d = com.openminis.app.data.UpdateChecker.download(this@MainActivity, r.apkUrl, r.versionName)
+                            if (d is com.openminis.app.data.UpdateChecker.DownloadResult.Success) {
+                                com.openminis.app.data.UpdateChecker.installApk(this@MainActivity, d.file)
+                            }
+                        }
+                    }
+                    .setNegativeButton("以后再说", null)
+                    .show()
+            }
+        }
         // nanoMuse: startup reconciled an interrupted restore before opening the repositories.
         io.github.nanomuse.backup.AndroidRestoreRecovery.showNotice(this)
 
